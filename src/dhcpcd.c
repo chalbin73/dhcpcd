@@ -1140,14 +1140,30 @@ dhcpcd_handleinterface(void *arg, int action, const char *ifname)
 	/* Check if we already have the interface */
 	iff = if_find(ctx->ifaces, ifp->name);
 
+	if (iff != NULL && iff->index != ifp->index) {
+		/* Same name but a different interface index means the
+		 * interface was replaced without us seeing it depart. */
+		if (iff->active) {
+			logdebugx("%s: interface departed", iff->name);
+			stop_interface(iff);
+		}
+		TAILQ_REMOVE(ctx->ifaces, iff, next);
+		if_free(iff);
+		iff = NULL;
+	}
+
 	if (iff != NULL) {
 		if (iff->active)
 			logdebugx("%s: interface updated", iff->name);
-		/* The flags and hwaddr could have changed */
+		/* The flags, index and hwaddr could have changed */
+		iff->index = ifp->index;
 		iff->flags = ifp->flags;
+		iff->carrier = ifp->carrier;
+		iff->hwtype = ifp->hwtype;
 		iff->hwlen = ifp->hwlen;
 		if (ifp->hwlen != 0)
 			memcpy(iff->hwaddr, ifp->hwaddr, iff->hwlen);
+		iff->mtu = ifp->mtu;
 	} else {
 		TAILQ_REMOVE(ifs, ifp, next);
 		TAILQ_INSERT_TAIL(ctx->ifaces, ifp, next);
@@ -1160,7 +1176,7 @@ dhcpcd_handleinterface(void *arg, int action, const char *ifname)
 	}
 
 	if (action > 0) {
-		if_learnaddrs(ctx, ifs, &ifaddrs);
+		if_learnaddrs(ctx, ctx->ifaces, &ifaddrs);
 		if (iff->active)
 			dhcpcd_prestartinterface(iff);
 	}

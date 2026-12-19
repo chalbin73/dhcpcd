@@ -540,8 +540,10 @@ if_discover(struct dhcpcd_ctx *ctx, struct ifaddrs **ifaddrs, int argc,
 			active = IF_INACTIVE;
 
 #ifdef PLUGIN_DEV
-		/* Ensure that the interface name has settled */
-		if (!dev_initialised(ctx, spec.devname)) {
+		/* Ensure that the interface name has settled.
+		 * An explicit interface request is already authoritative,
+		 * such as a kernel or device manager notification. */
+		if (argc != -1 && !dev_initialised(ctx, spec.devname)) {
 			logdebugx("%s: waiting for interface to initialise",
 			    spec.devname);
 			continue;

@@ -809,7 +809,7 @@ int (*handle_interface)(void *, int, const char *);
 static ssize_t
 ps_root_devcb(struct dhcpcd_ctx *ctx, struct ps_msghdr *psm, struct msghdr *msg)
 {
-	int action;
+	int action, err;
 	struct iovec *iov = msg->msg_iov;
 
 	if (msg->msg_iovlen != 1) {
@@ -832,7 +832,10 @@ ps_root_devcb(struct dhcpcd_ctx *ctx, struct ps_msghdr *psm, struct msghdr *msg)
 		return -1;
 	}
 
-	return dhcpcd_handleinterface(ctx, action, iov->iov_base);
+	err = dhcpcd_handleinterface(ctx, action, iov->iov_base);
+	if (err == -1 && action == -1 && errno == ESRCH)
+		return 0;
+	return err;
 }
 #endif
 
